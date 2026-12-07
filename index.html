@@ -1,0 +1,1698 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0a0f1a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>AutoBid inDrive App</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            950: '#0a0f1a',
+                        },
+                        indrive: {
+                            neon: '#B2F705',
+                            dark: '#88C000',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0a0f1a;
+            color: #f8fafc;
+            overscroll-behavior-y: contain;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 22px;
+            width: 22px;
+            border-radius: 50%;
+            background: #B2F705;
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 0 12px rgba(178, 247, 5, 0.75);
+            border: 2px solid #0a0f1a;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #1e293b;
+            border-radius: 999px;
+        }
+        /* Ripple & Pointer Click Animation */
+        @keyframes rippleClick {
+            0% {
+                transform: translate(-50%, -50%) scale(0.3);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(2.4);
+                opacity: 0;
+            }
+        }
+        .click-ripple {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: rgba(178, 247, 5, 0.5);
+            border: 3px solid #B2F705;
+            pointer-events: none;
+            z-index: 50;
+            animation: rippleClick 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        /* Slide In Order Card */
+        @keyframes slideUpOrder {
+            from {
+                opacity: 0;
+                transform: translateY(25px) scale(0.97);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        .order-card-enter {
+            animation: slideUpOrder 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* Mobile App Tab Transition */
+        .app-tab-panel {
+            transition: opacity 0.2s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-500 selection:text-white pb-20 lg:pb-0">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Top App Header -->
+    <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#B2F705] to-emerald-500 flex items-center justify-center shadow-lg shadow-[#B2F705]/25 shrink-0">
+                    <i class="fa-solid fa-bolt text-slate-950 text-lg"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-white truncate">AutoBid <span class="text-[#B2F705]">App</span></h1>
+                        <span id="header-package-badge" class="hidden sm:inline-flex text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 items-center gap-1">
+                            <i class="fa-brands fa-android text-[#B2F705]"></i>
+                            <span>sinet.startup.inDriver</span>
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 truncate">Target: <span class="font-mono text-slate-300">sinet.startup.inDriver</span></p>
+                </div>
+            </div>
+
+            <!-- Install PWA / APK Builder Quick Button + Master Switch -->
+            <div class="flex items-center gap-2">
+                <button id="btn-install-app" type="button" onclick="triggerInstallOrApkGuide()"
+                    class="bg-slate-800 hover:bg-slate-700 text-[#B2F705] border border-[#B2F705]/30 text-[11px] font-bold px-2.5 py-2 rounded-xl flex items-center gap-1.5 transition shrink-0">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                    <span class="hidden sm:inline">Instal App / APK</span>
+                    <span class="sm:hidden">Instal</span>
+                </button>
+
+                <!-- Master Toggle Switch -->
+                <div class="flex items-center gap-2.5 bg-slate-950/90 px-3 py-1.5 rounded-2xl border border-slate-800 shrink-0">
+                    <div class="flex items-center gap-1.5">
+                        <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500 transition-colors"></span>
+                        <span id="status-text" class="text-[11px] font-mono font-bold tracking-wider text-rose-400 uppercase">OFF</span>
+                    </div>
+                    <button id="master-toggle-btn" type="button" onclick="toggleAutoClicker()"
+                        class="relative inline-flex h-7 w-14 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-700 transition-colors duration-200 ease-in-out focus:outline-none">
+                        <span id="master-toggle-knob"
+                            class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out translate-x-0 flex items-center justify-center">
+                            <i id="master-toggle-icon" class="fa-solid fa-power-off text-[10px] text-slate-700"></i>
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main App Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3.5 sm:p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- TAB 1 / COLUMN 1: Configuration Panel (5 cols) -->
+        <section id="tab-panel-config" class="app-tab-panel lg:col-span-5 flex flex-col gap-4">
+            
+            <!-- Filter Rules Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+                <div class="flex items-center justify-between mb-3.5 pb-3 border-b border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-[#B2F705]"></i>
+                        <h2 class="font-bold text-sm sm:text-base text-white">Pengaturan Filter Auto-Klik</h2>
+                    </div>
+                    <span id="pkg-bind-status" class="text-[10px] font-mono font-semibold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 border border-slate-700">
+                        Siap Tautkan
+                    </span>
+                </div>
+
+                <!-- Target Package Name Status Box -->
+                <div class="mb-4 bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-xl bg-[#B2F705]/15 border border-[#B2F705]/40 flex items-center justify-center text-[#B2F705] shrink-0">
+                            <i class="fa-brands fa-android text-lg"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Aplikasi Target Perangkat</p>
+                            <p class="text-xs font-mono font-bold text-white truncate">sinet.startup.inDriver</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="launchInDriveIntent(false)"
+                        class="text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-[#B2F705] px-2.5 py-1.5 rounded-lg border border-slate-700 shrink-0 transition">
+                        <i class="fa-solid fa-arrow-up-right-from-square mr-1"></i>Buka
+                    </button>
+                </div>
+
+                <div class="space-y-3.5">
+                    <!-- Harga Minimal & Maksimal -->
+                    <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
+                        <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800 focus-within:border-[#B2F705]/70 transition-colors">
+                            <label for="min-price" class="block text-[11px] font-medium text-slate-400 mb-1">
+                                <i class="fa-solid fa-arrow-down-short-wide text-[#B2F705] mr-1"></i> Harga Min
+                            </label>
+                            <div class="relative flex items-center">
+                                <span class="text-slate-500 font-mono text-xs mr-1">Rp</span>
+                                <input type="number" id="min-price" step="1000" min="0" value="15000"
+                                    class="w-full bg-transparent text-white font-mono font-bold text-base sm:text-lg focus:outline-none">
+                            </div>
+                            <p id="min-price-formatted" class="text-[10px] text-[#B2F705]/80 font-mono mt-1">Rp 15.000</p>
+                        </div>
+
+                        <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800 focus-within:border-[#B2F705]/70 transition-colors">
+                            <label for="max-price" class="block text-[11px] font-medium text-slate-400 mb-1">
+                                <i class="fa-solid fa-arrow-up-wide-short text-amber-400 mr-1"></i> Harga Max
+                            </label>
+                            <div class="relative flex items-center">
+                                <span class="text-slate-500 font-mono text-xs mr-1">Rp</span>
+                                <input type="number" id="max-price" step="1000" min="0" value="100000"
+                                    class="w-full bg-transparent text-white font-mono font-bold text-base sm:text-lg focus:outline-none">
+                            </div>
+                            <p id="max-price-formatted" class="text-[10px] text-amber-400/80 font-mono mt-1">Rp 100.000</p>
+                        </div>
+                    </div>
+
+                    <!-- Radius Jarak Penjemputan Maksimal -->
+                    <div class="bg-slate-950/80 p-3.5 rounded-xl border border-slate-800">
+                        <div class="flex items-center justify-between mb-2">
+                            <label for="pickup-radius" class="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-location-crosshairs text-sky-400"></i>
+                                Radius Jemput Maksimal
+                            </label>
+                            <div class="flex items-center gap-1 bg-sky-500/10 border border-sky-500/30 px-2.5 py-1 rounded-lg">
+                                <input type="number" id="pickup-radius-input" step="0.1" min="0.2" max="15" value="2.5"
+                                    class="w-12 bg-transparent text-sky-400 font-mono font-bold text-sm text-right focus:outline-none">
+                                <span class="text-xs font-mono text-sky-300">km</span>
+                            </div>
+                        </div>
+                        <input type="range" id="pickup-radius" min="0.2" max="10" step="0.1" value="2.5" class="w-full my-2">
+                        <div class="flex justify-between text-[10px] font-mono text-slate-500">
+                            <span>0.2 km (Dekat)</span>
+                            <span>5.0 km</span>
+                            <span>10.0 km (Jauh)</span>
+                        </div>
+                    </div>
+
+                    <!-- Kecepatan Respon (Delay Klik) & Interval Order Simulasi -->
+                    <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
+                        <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+                            <label for="click-delay" class="block text-[11px] font-medium text-slate-400 mb-1">
+                                <i class="fa-solid fa-stopwatch text-purple-400 mr-1"></i> Delay Klik
+                            </label>
+                            <div class="flex items-center justify-between">
+                                <input type="number" id="click-delay" min="50" max="3000" step="50" value="350"
+                                    class="w-full bg-transparent text-white font-mono font-bold text-base focus:outline-none">
+                                <span class="text-xs font-mono text-slate-500">ms</span>
+                            </div>
+                            <p class="text-[10px] text-slate-500 mt-1">Aman: 250-500ms</p>
+                        </div>
+
+                        <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+                            <label for="sim-speed" class="block text-[11px] font-medium text-slate-400 mb-1">
+                                <i class="fa-solid fa-wave-square text-emerald-400 mr-1"></i> Kecepatan Sim
+                            </label>
+                            <select id="sim-speed" class="w-full bg-slate-900 text-white font-mono text-xs sm:text-sm rounded-lg px-2 py-1.5 border border-slate-700 focus:outline-none focus:border-emerald-500">
+                                <option value="3500">Normal (3.5d)</option>
+                                <option value="2000">Gacor (2.0d)</option>
+                                <option value="5500">Santai (5.5d)</option>
+                            </select>
+                            <p class="text-[10px] text-slate-500 mt-1">Interval order uji</p>
+                        </div>
+                    </div>
+
+                    <!-- Koordinat Titik Klik (X, Y) -->
+                    <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-medium text-slate-300">
+                                <i class="fa-solid fa-bullseye text-rose-400 mr-1"></i> Koordinat Tombol "Terima"
+                            </span>
+                            <button type="button" onclick="calibratePointer()"
+                                class="text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-emerald-400 px-2.5 py-1 rounded-lg border border-slate-700 transition">
+                                <i class="fa-solid fa-crosshairs mr-1"></i> Tes Titik
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div class="flex items-center justify-between bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                                <span class="text-[11px] font-mono text-slate-400">X:</span>
+                                <input type="number" id="coord-x" value="540" class="w-16 bg-transparent text-right font-mono text-sm font-bold text-white focus:outline-none">
+                                <span class="text-[10px] font-mono text-slate-500">px</span>
+                            </div>
+                            <div class="flex items-center justify-between bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                                <span class="text-[11px] font-mono text-slate-400">Y:</span>
+                                <input type="number" id="coord-y" value="1920" class="w-16 bg-transparent text-right font-mono text-sm font-bold text-white focus:outline-none">
+                                <span class="text-[10px] font-mono text-slate-500">px</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Primary Action: Save & Redirect Immediately to sinet.startup.inDriver -->
+                    <div class="pt-1 space-y-2">
+                        <button type="button" onclick="saveAndConnectPackage()"
+                            class="w-full bg-[#B2F705] hover:bg-[#9ee000] active:scale-[0.99] text-slate-950 font-extrabold text-sm py-3.5 px-4 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-[#B2F705]/25">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span>SIMPAN & LANGSUNG BUKA INDRIVE</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                        </button>
+
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" onclick="resetConfig()"
+                                class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs py-2.5 px-2 rounded-xl border border-slate-700 transition flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-rotate-left"></i> Reset
+                            </button>
+                            <button type="button" onclick="openExportModal()"
+                                class="bg-sky-600/20 hover:bg-sky-600/30 text-sky-400 border border-sky-500/30 font-semibold text-xs py-2.5 px-2 rounded-xl transition flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-code"></i> JSON
+                            </button>
+                            <button type="button" onclick="openAndroidStudioModal()"
+                                class="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 font-semibold text-xs py-2.5 px-2 rounded-xl transition flex items-center justify-center gap-1.5">
+                                <i class="fa-brands fa-android"></i> Source APK
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2 / COLUMN 2: Live Smartphone Simulator (4 cols) -->
+        <section id="tab-panel-sim" class="app-tab-panel hidden lg:flex lg:col-span-4 flex-col items-center">
+            <div class="w-full max-w-[360px] bg-slate-900 border-[4px] border-slate-800 rounded-[2.5rem] p-3 shadow-2xl relative overflow-hidden">
+                <!-- Phone Notch / Status Bar -->
+                <div class="flex items-center justify-between px-4 pt-1 pb-2 text-[11px] font-mono text-slate-400">
+                    <span id="phone-clock">14:38</span>
+                    <div class="w-20 h-4 bg-slate-950 rounded-full border border-slate-800"></div>
+                    <div class="flex items-center gap-1.5">
+                        <i class="fa-solid fa-signal text-[10px]"></i>
+                        <i class="fa-solid fa-wifi text-[10px]"></i>
+                        <i class="fa-solid fa-battery-three-quarters text-[#B2F705]"></i>
+                    </div>
+                </div>
+
+                <!-- Floating Overlay Widget (Simulated Auto-Clicker Floating Bubble) -->
+                <div id="floating-widget" class="mx-2 mb-2 px-3 py-1.5 rounded-xl bg-slate-950/95 border border-slate-700/80 flex items-center justify-between shadow-lg">
+                    <div class="flex items-center gap-2">
+                        <span id="overlay-pulse" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                        <span class="text-[11px] font-mono font-semibold text-slate-200">inDrive Overlay</span>
+                    </div>
+                    <span id="overlay-rule-badge" class="text-[10px] font-mono text-[#B2F705] bg-[#B2F705]/10 px-2 py-0.5 rounded border border-[#B2F705]/30">
+                        Rp15k-100k | ≤2.5km
+                    </span>
+                </div>
+
+                <!-- Simulated Driver App Screen -->
+                <div id="phone-screen" class="relative h-[510px] bg-slate-950 rounded-[1.8rem] border border-slate-800/90 overflow-hidden flex flex-col justify-between">
+                    
+                    <!-- Simulated Map Background -->
+                    <div class="absolute inset-0 opacity-20 pointer-events-none"
+                        style="background-image: radial-gradient(#B2F705 1px, transparent 1px), linear-gradient(to right, #1e293b 1px, transparent 1px), linear-gradient(to bottom, #1e293b 1px, transparent 1px); background-size: 24px 24px;">
+                    </div>
+
+                    <!-- Driver App Top Bar (inDrive Style) -->
+                    <div class="relative z-10 p-3.5 bg-gradient-to-b from-slate-950 via-slate-950/95 to-transparent flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <div class="w-8 h-8 rounded-full bg-[#B2F705]/20 border border-[#B2F705]/50 flex items-center justify-center text-[#B2F705]">
+                                <i class="fa-solid fa-car-side text-xs"></i>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-1.5">
+                                    <p class="text-xs font-bold text-white">inDrive Driver</p>
+                                    <span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-[#B2F705]/20 text-[#B2F705]">ONLINE</span>
+                                </div>
+                                <p class="text-[10px] font-mono text-slate-400">sinet.startup.inDriver</p>
+                            </div>
+                        </div>
+                        <button type="button" onclick="spawnManualOrder()"
+                            class="text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-[#B2F705] px-2.5 py-1.5 rounded-lg border border-slate-700 transition">
+                            + Tes Order
+                        </button>
+                    </div>
+
+                    <!-- Center Radar / Waiting State -->
+                    <div id="radar-idle-state" class="relative z-10 flex-1 flex flex-col items-center justify-center p-6 text-center">
+                        <div class="relative w-24 h-24 flex items-center justify-center mb-3">
+                            <div class="absolute inset-0 rounded-full border border-[#B2F705]/30 animate-ping"></div>
+                            <div class="absolute inset-3 rounded-full border border-[#B2F705]/40"></div>
+                            <div class="w-12 h-12 rounded-full bg-[#B2F705]/20 border border-[#B2F705] flex items-center justify-center text-[#B2F705] shadow-lg shadow-[#B2F705]/20">
+                                <i class="fa-solid fa-location-dot text-lg"></i>
+                            </div>
+                        </div>
+                        <p class="text-xs font-semibold text-slate-200">Memantau Permintaan Penumpang</p>
+                        <p id="sim-status-hint" class="text-[11px] text-slate-500 mt-1 max-w-[230px]">
+                            Aktifkan saklar Auto Clicker di atas untuk otomatis menerima order inDrive sesuai filter.
+                        </p>
+                    </div>
+
+                    <!-- Incoming Order Popup Card (Dynamic) -->
+                    <div id="incoming-order-container" class="relative z-20 p-3 hidden">
+                        <div id="order-card" class="order-card-enter bg-slate-900/95 backdrop-blur-md border-2 border-slate-700 rounded-2xl p-4 shadow-2xl">
+                            <!-- Order Header -->
+                            <div class="flex items-center justify-between mb-2.5">
+                                <span id="order-service-badge" class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#B2F705]/20 text-[#B2F705] border border-[#B2F705]/30">
+                                    INDRIVE BIKE
+                                </span>
+                                <span id="order-payment-badge" class="text-[10px] font-mono font-semibold text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+                                    TUNAI
+                                </span>
+                            </div>
+
+                            <!-- Price & Pickup Distance Highlight -->
+                            <div class="flex items-end justify-between bg-slate-950 p-3 rounded-xl border border-slate-800 mb-3">
+                                <div>
+                                    <p class="text-[10px] text-slate-400 uppercase font-mono">Tawaran Tarif</p>
+                                    <p id="order-price" class="text-xl font-extrabold font-mono text-[#B2F705]">Rp 24.000</p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-[10px] text-slate-400 uppercase font-mono">Jarak Jemput</p>
+                                    <p id="order-pickup-dist" class="text-base font-bold font-mono text-sky-400">1.2 km</p>
+                                </div>
+                            </div>
+
+                            <!-- Route Details -->
+                            <div class="space-y-2 mb-3.5 text-xs">
+                                <div class="flex items-start gap-2">
+                                    <i class="fa-solid fa-circle-dot text-sky-400 mt-0.5 text-[11px]"></i>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-[10px] text-slate-500">Titik Jemput</p>
+                                        <p id="order-pickup-loc" class="text-slate-200 font-medium truncate">Stasiun Bandung (Pintu Selatan)</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-start gap-2">
+                                    <i class="fa-solid fa-location-dot text-rose-400 mt-0.5 text-[11px]"></i>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-[10px] text-slate-500">Tujuan (<span id="order-trip-dist">4.5 km</span>)</p>
+                                        <p id="order-dropoff-loc" class="text-slate-200 font-medium truncate">Trans Studio Mall Bandung</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Filter Evaluation Banner -->
+                            <div id="order-eval-banner" class="mb-3 px-2.5 py-1.5 rounded-lg text-[11px] font-mono flex items-center gap-2 bg-slate-800 text-slate-300">
+                                <i class="fa-solid fa-spinner fa-spin"></i>
+                                <span>Memindai kriteria...</span>
+                            </div>
+
+                            <!-- Action Buttons (Target of Auto Clicker) -->
+                            <div class="grid grid-cols-3 gap-2 relative">
+                                <button type="button" id="btn-skip-order" onclick="manualSkipOrder()"
+                                    class="col-span-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition">
+                                    Tolak
+                                </button>
+                                <button type="button" id="btn-accept-order" onclick="manualAcceptOrder()"
+                                    class="col-span-2 py-2.5 rounded-xl bg-[#B2F705] hover:bg-[#9ee000] text-slate-950 font-extrabold text-xs tracking-wide uppercase shadow-lg shadow-[#B2F705]/25 transition relative overflow-hidden">
+                                    TERIMA ORDER
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Virtual Crosshair Indicator for Target Coordinates -->
+                    <div id="virtual-crosshair" title="Titik Koordinat Klik"
+                        class="hidden absolute z-30 pointer-events-none transform -translate-x-1/2 -translate-y-1/2 transition-all duration-300"
+                        style="left: 65%; top: 87%;">
+                        <div class="w-7 h-7 rounded-full border-2 border-rose-500 bg-rose-500/20 flex items-center justify-center shadow-lg">
+                            <div class="w-1.5 h-1.5 rounded-full bg-rose-400"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3 / COLUMN 3: Real-Time Statistics & Activity Logs (3 cols) -->
+        <section id="tab-panel-logs" class="app-tab-panel hidden lg:flex lg:col-span-3 flex-col gap-4">
+            
+            <!-- Stats Cards -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-bold text-sm text-white flex items-center gap-2">
+                        <i class="fa-solid fa-chart-simple text-emerald-400"></i> Statistik Real-Time
+                    </h2>
+                    <button type="button" onclick="resetStats()" class="text-[11px] text-slate-400 hover:text-rose-400 transition">
+                        Reset Log
+                    </button>
+                </div>
+
+                <!-- Estimated Earnings Highlight -->
+                <div class="bg-gradient-to-br from-emerald-950/80 to-slate-950 border border-emerald-500/30 rounded-xl p-3.5 mb-3">
+                    <p class="text-[11px] text-emerald-300/80 font-medium">Estimasi Pendapatan Masuk</p>
+                    <p id="stat-earnings" class="text-2xl font-extrabold font-mono text-emerald-400 mt-0.5">Rp 0</p>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800">
+                        <p class="text-[10px] text-slate-400">Masuk</p>
+                        <p id="stat-total" class="text-base font-bold font-mono text-white mt-0.5">0</p>
+                    </div>
+                    <div class="bg-slate-950/80 p-2.5 rounded-xl border border-emerald-500/20">
+                        <p class="text-[10px] text-emerald-400">Diambil</p>
+                        <p id="stat-accepted" class="text-base font-bold font-mono text-emerald-400 mt-0.5">0</p>
+                    </div>
+                    <div class="bg-slate-950/80 p-2.5 rounded-xl border border-rose-500/20">
+                        <p class="text-[10px] text-rose-400">Dilewati</p>
+                        <p id="stat-skipped" class="text-base font-bold font-mono text-rose-400 mt-0.5">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Real-Time Activity Log Feed -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex-1 flex flex-col min-h-[340px] max-h-[460px]">
+                <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-800">
+                    <h2 class="font-bold text-sm text-white flex items-center gap-2">
+                        <i class="fa-solid fa-terminal text-sky-400"></i> Log Eksekusi
+                    </h2>
+                    <span id="log-count-badge" class="text-[10px] font-mono bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full">0 entri</span>
+                </div>
+
+                <div id="activity-log-list" class="flex-1 overflow-y-auto space-y-2 pr-1 text-xs">
+                    <div class="text-center text-slate-500 py-10 text-xs">
+                        <i class="fa-regular fa-clock text-lg mb-2 block opacity-50"></i>
+                        Belum ada aktivitas orderan.
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Bottom Mobile App Navigation Bar (Visible on Mobile/Tablet) -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 px-2 py-1.5">
+        <div class="max-w-md mx-auto grid grid-cols-3 gap-1">
+            <button type="button" id="nav-btn-config" onclick="switchMobileTab('config')"
+                class="flex flex-col items-center justify-center py-1.5 rounded-xl text-[#B2F705] bg-[#B2F705]/10 font-semibold transition">
+                <i class="fa-solid fa-sliders text-base mb-0.5"></i>
+                <span class="text-[11px]">Pengaturan</span>
+            </button>
+            <button type="button" id="nav-btn-sim" onclick="switchMobileTab('sim')"
+                class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-white font-medium transition relative">
+                <i class="fa-solid fa-mobile-screen text-base mb-0.5"></i>
+                <span class="text-[11px]">Simulator</span>
+            </button>
+            <button type="button" id="nav-btn-logs" onclick="switchMobileTab('logs')"
+                class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-white font-medium transition relative">
+                <i class="fa-solid fa-chart-line text-base mb-0.5"></i>
+                <span class="text-[11px]">Statistik & Log</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Package Binding & Android Intent Connection Modal -->
+    <div id="package-connect-modal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-[#B2F705]/40 rounded-2xl max-w-lg w-full p-5 shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-[#B2F705]/20 border border-[#B2F705]/50 flex items-center justify-center text-[#B2F705]">
+                        <i class="fa-brands fa-android text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base text-white">Terhubung ke Package inDrive</h3>
+                        <p class="text-xs font-mono text-[#B2F705]">sinet.startup.inDriver</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closePackageModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Active Rule Summary -->
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 mb-4 space-y-2 text-xs">
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-400">Status Penyimpanan:</span>
+                    <span class="font-mono font-bold text-[#B2F705] flex items-center gap-1">
+                        <i class="fa-solid fa-circle-check"></i> TERSIMPAN & TERIKAT
+                    </span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-400">Rentang Tarif:</span>
+                    <span id="modal-price-range" class="font-mono font-bold text-white">Rp 15.000 - Rp 100.000</span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-400">Radius Penjemputan Maks:</span>
+                    <span id="modal-radius-val" class="font-mono font-bold text-sky-400">≤ 2.5 km</span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-400">Koordinat Tap & Delay:</span>
+                    <span id="modal-tap-val" class="font-mono text-slate-300">X:540, Y:1920 (350ms)</span>
+                </div>
+            </div>
+
+            <!-- Direct Android Intent Launcher -->
+            <div class="mb-4">
+                <p class="text-xs text-slate-300 mb-2 font-medium">Luncurkan Aplikasi Target di Perangkat Android:</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button type="button" onclick="launchInDriveIntent()"
+                        class="w-full py-2.5 px-3 rounded-xl bg-[#B2F705] hover:bg-[#9ee000] text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg shadow-[#B2F705]/20 transition">
+                        <i class="fa-solid fa-up-right-from-square"></i> Buka inDrive Sekarang
+                    </button>
+                    <button type="button" onclick="downloadConfigFile()"
+                        class="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-semibold text-xs flex items-center justify-center gap-2 transition">
+                        <i class="fa-solid fa-download text-[#B2F705]"></i> Unduh Profil (.json)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Macro / Accessibility Payload Preview -->
+            <div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-mono text-slate-400">Payload Bridge (MacroDroid / Tasker / Auto.js)</span>
+                    <button type="button" onclick="copyPackageBridgeCode()" class="text-[11px] font-semibold text-[#B2F705] hover:underline">
+                        <i class="fa-solid fa-copy mr-1"></i>Salin Payload
+                    </button>
+                </div>
+                <textarea id="package-bridge-code" readonly rows="7"
+                    class="w-full bg-slate-950 text-[#B2F705] font-mono text-[11px] p-3 rounded-xl border border-slate-800 focus:outline-none resize-none"></textarea>
+            </div>
+
+            <div class="flex justify-end mt-4">
+                <button type="button" onclick="closePackageModal()"
+                    class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
+                    Selesai & Kembali ke Simulator
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Android Studio Native APK Source Code Modal -->
+    <div id="android-apk-modal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-[#B2F705]/40 rounded-2xl max-w-2xl w-full p-5 shadow-2xl max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-3 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-[#B2F705]/20 border border-[#B2F705]/40 flex items-center justify-center text-[#B2F705]">
+                        <i class="fa-brands fa-android text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base text-white">Aplikasi Native Android (.APK) & Instalasi HP</h3>
+                        <p class="text-[11px] text-slate-400">Instal langsung sebagai PWA atau compile menjadi APK di Android Studio</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeAndroidStudioModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="overflow-y-auto space-y-4 pr-1 text-xs">
+                <!-- Option 1: Install PWA directly on Phone -->
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <h4 class="font-bold text-[#B2F705] flex items-center gap-1.5">
+                            <i class="fa-solid fa-mobile-screen-button"></i> Opsi 1: Instal Langsung ke Layar Utama HP (PWA App)
+                        </h4>
+                        <button type="button" id="modal-pwa-install-btn" onclick="triggerNativePwaPrompt()"
+                            class="px-3 py-1.5 rounded-lg bg-[#B2F705] text-slate-950 font-extrabold text-[11px]">
+                            Instal Sekarang
+                        </button>
+                    </div>
+                    <p class="text-slate-300 leading-relaxed">
+                        Buka halaman ini lewat <strong>Google Chrome di HP Android</strong>, lalu ketuk <strong>Instal Sekarang</strong> (atau menu titik tiga Chrome <i class="fa-solid fa-ellipsis-vertical"></i> → <em>Tambahkan ke layar utama / Instal aplikasi</em>). Aplikasi akan terpasang penuh dengan ikon sendiri dan langsung meluncurkan <code>sinet.startup.inDriver</code> saat Simpan diklik.
+                    </p>
+                </div>
+
+                <!-- Option 2: Native Android Kotlin AccessibilityService Source -->
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <h4 class="font-bold text-sky-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-code"></i> Opsi 2: Source Code Native Android APK (Kotlin AccessibilityService)
+                        </h4>
+                        <button type="button" onclick="downloadKotlinApkSource()"
+                            class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] flex items-center gap-1">
+                            <i class="fa-solid fa-download"></i> Unduh Kode Kotlin (.kt)
+                        </button>
+                    </div>
+                    <p class="text-slate-400 mb-2">
+                        Kode Kotlin siap pakai untuk proyek Android Studio agar layanan berjalan di latar belakang (overlay) membaca harga minimal/maksimal & radius penjemputan pada package <code>sinet.startup.inDriver</code>:
+                    </p>
+                    <textarea id="kotlin-source-preview" readonly rows="10"
+                        class="w-full bg-slate-900 text-emerald-300 font-mono text-[11px] p-3 rounded-xl border border-slate-800 focus:outline-none resize-none"></textarea>
+                </div>
+            </div>
+
+            <div class="flex justify-end mt-4 pt-3 border-t border-slate-800 shrink-0">
+                <button type="button" onclick="closeAndroidStudioModal()"
+                    class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export Configuration Modal -->
+    <div id="export-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-file-code text-sky-400"></i>
+                    <h3 class="font-bold text-base text-white">Ekspor Aturan Konfigurasi & Makro</h3>
+                </div>
+                <button type="button" onclick="closeExportModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <p class="text-xs text-slate-300 mb-3">
+                Salin skrip konfigurasi JSON / Logika Accessibility Service di bawah ini untuk diimpor ke <strong>MacroDroid</strong>, <strong>Tasker</strong>, atau <strong>Auto.js</strong> di perangkat Android Anda:
+            </p>
+
+            <div class="relative">
+                <textarea id="export-code-area" readonly rows="11"
+                    class="w-full bg-slate-950 text-emerald-400 font-mono text-xs p-3.5 rounded-xl border border-slate-800 focus:outline-none resize-none"></textarea>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 mt-4">
+                <button type="button" onclick="closeExportModal()"
+                    class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
+                    Tutup
+                </button>
+                <button type="button" onclick="copyExportCode()"
+                    class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-copy"></i> Salin Konfigurasi
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. STATE & KONFIGURASI DEFAULT
+        // ==========================================
+        const TARGET_PACKAGE_NAME = "sinet.startup.inDriver";
+
+        const DEFAULT_CONFIG = {
+            targetPackage: TARGET_PACKAGE_NAME,
+            minPrice: 15000,
+            maxPrice: 100000,
+            maxPickupRadius: 2.5,
+            clickDelay: 350,
+            simSpeed: 3500,
+            coordX: 540,
+            coordY: 1920
+        };
+
+        let config = { ...DEFAULT_CONFIG };
+        let isAutoClickerActive = false;
+        let isPackageBound = false;
+        let simInterval = null;
+        let currentOrder = null;
+        let actionTimeout = null;
+
+        let stats = {
+            total: 0,
+            accepted: 0,
+            skipped: 0,
+            earnings: 0
+        };
+
+        // Data Lokasi & Layanan Simulasi (Bandung & Sekitarnya)
+        const SAMPLE_LOCATIONS = [
+            "Stasiun Bandung (Pintu Selatan)",
+            "Trans Studio Mall Bandung",
+            "Gedung Sate, Diponegoro",
+            "Alun-Alun Kota Bandung",
+            "Paris Van Java (PVJ), Sukajadi",
+            "Cihampelas Walk (Ciwalk)",
+            "Terminal Leuwipanjang",
+            "Universitas Padjadjaran, Dipatiukur",
+            "ITB Ganesha, Tamansari",
+            "Braga CityWalk",
+            "Bandara Husein Sastranegara",
+            "Summarecon Mall Gedebage",
+            "Pasar Baru Trade Center",
+            "RS Hasan Sadikin, Pasteur"
+        ];
+
+        const SERVICE_TYPES = [
+            { name: "INDRIVE BIKE", color: "emerald" },
+            { name: "INDRIVE CAR", color: "amber" },
+            { name: "INDRIVE KURIR", color: "sky" },
+            { name: "INDRIVE ANTAR KOTA", color: "purple" }
+        ];
+
+        // ==========================================
+        // 2. INISIALISASI & LOCALSTORAGE
+        // ==========================================
+        let deferredInstallPrompt = null;
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initPwaManifestAndServiceWorker();
+            loadConfigFromStorage();
+            bindInputListeners();
+            updateUIValues();
+            updateClock();
+            setInterval(updateClock, 10000);
+            startOrderSimulationLoop();
+        });
+
+        function initPwaManifestAndServiceWorker() {
+            try {
+                const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0a0f1a"/><circle cx="256" cy="256" r="190" fill="#B2F705" fill-opacity="0.15"/><path d="M284 96L148 280h104l-24 136 136-184H260l24-136z" fill="#B2F705"/></svg>`;
+                const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+                const manifest = {
+                    name: "AutoBid inDrive - Auto Clicker Driver",
+                    short_name: "AutoBid inDrive",
+                    description: "Aplikasi Auto Clicker Filter Harga & Radius Penjemputan untuk sinet.startup.inDriver",
+                    start_url: window.location.href,
+                    display: "standalone",
+                    orientation: "portrait",
+                    background_color: "#0a0f1a",
+                    theme_color: "#0a0f1a",
+                    icons: [
+                        { src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+                        { src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+                    ]
+                };
+
+                const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+                const manifestLink = document.createElement('link');
+                manifestLink.rel = 'manifest';
+                manifestLink.href = URL.createObjectURL(manifestBlob);
+                document.head.appendChild(manifestLink);
+
+                if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+                    const swCode = `
+                        self.addEventListener('install', (e) => self.skipWaiting());
+                        self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+                        self.addEventListener('fetch', (e) => {
+                            e.respondWith(fetch(e.request).catch(() => new Response('Offline Mode')));
+                        });
+                    `;
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+                }
+            } catch (err) {
+                console.warn("PWA init fallback:", err);
+            }
+        }
+
+        function switchMobileTab(tabName) {
+            const panels = {
+                config: document.getElementById('tab-panel-config'),
+                sim: document.getElementById('tab-panel-sim'),
+                logs: document.getElementById('tab-panel-logs')
+            };
+            const navBtns = {
+                config: document.getElementById('nav-btn-config'),
+                sim: document.getElementById('nav-btn-sim'),
+                logs: document.getElementById('nav-btn-logs')
+            };
+
+            Object.keys(panels).forEach(key => {
+                if (key === tabName) {
+                    panels[key].classList.remove('hidden');
+                    panels[key].classList.add('flex');
+                    navBtns[key].className = "flex flex-col items-center justify-center py-1.5 rounded-xl text-[#B2F705] bg-[#B2F705]/10 font-semibold transition";
+                } else {
+                    panels[key].classList.add('hidden');
+                    panels[key].classList.remove('flex');
+                    navBtns[key].className = "flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-white font-medium transition";
+                }
+            });
+        }
+
+        function triggerInstallOrApkGuide() {
+            if (deferredInstallPrompt) {
+                triggerNativePwaPrompt();
+            } else {
+                openAndroidStudioModal();
+            }
+        }
+
+        async function triggerNativePwaPrompt() {
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                const { outcome } = await deferredInstallPrompt.userChoice;
+                if (outcome === 'accepted') {
+                    showToast("Aplikasi berhasil dipasang ke layar utama!", "success");
+                }
+                deferredInstallPrompt = null;
+            } else {
+                showToast("Gunakan menu browser Chrome → 'Instal aplikasi' / 'Tambahkan ke layar utama'", "info");
+            }
+        }
+
+        function openAndroidStudioModal() {
+            readInputsToConfig();
+            document.getElementById('kotlin-source-preview').value = generateKotlinAccessibilityServiceCode();
+            document.getElementById('android-apk-modal').classList.remove('hidden');
+        }
+
+        function closeAndroidStudioModal() {
+            document.getElementById('android-apk-modal').classList.add('hidden');
+        }
+
+        function generateKotlinAccessibilityServiceCode() {
+            return `package com.autobid.indrivehelper
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.content.Intent
+import android.graphics.Path
+import android.os.Handler
+import android.os.Looper
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+
+/**
+ * AutoBid Accessibility Service untuk Target Package: ${TARGET_PACKAGE_NAME}
+ * Konfigurasi Tersimpan:
+ * - Harga Minimal  : Rp ${config.minPrice}
+ * - Harga Maksimal : Rp ${config.maxPrice}
+ * - Radius Jemput  : <= ${config.maxPickupRadius} km
+ * - Delay Klik     : ${config.clickDelay} ms
+ */
+class AutoBidAccessibilityService : AccessibilityService() {
+
+    private val targetPackage = "${TARGET_PACKAGE_NAME}"
+    private val minPrice = ${config.minPrice}
+    private val maxPrice = ${config.maxPrice}
+    private val maxPickupRadiusKm = ${config.maxPickupRadius}
+    private val clickDelayMs = ${config.clickDelay}L
+    private val tapX = ${config.coordX}f
+    private val tapY = ${config.coordY}f
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val pkgName = event?.packageName?.toString() ?: return
+        if (pkgName != targetPackage) return
+
+        val rootNode = rootInActiveWindow ?: return
+        val screenTexts = mutableListOf<String>()
+        collectTexts(rootNode, screenTexts)
+
+        val parsedPrice = extractPriceIdr(screenTexts)
+        val parsedRadius = extractDistanceKm(screenTexts)
+
+        if (parsedPrice != null && parsedRadius != null) {
+            val isPriceValid = parsedPrice in minPrice..maxPrice
+            val isRadiusValid = parsedRadius <= maxPickupRadiusKm
+
+            if (isPriceValid && isRadiusValid) {
+                Handler(Looper.getMainLooper()).postDelayed({
+                    performAutoTap(tapX, tapY)
+                }, clickDelayMs)
+            }
+        }
+    }
+
+    private fun performAutoTap(x: Float, y: Float) {
+        val clickPath = Path().apply { moveTo(x, y) }
+        val stroke = GestureDescription.StrokeDescription(clickPath, 0L, 50L)
+        val gesture = GestureDescription.Builder().addStroke(stroke).build()
+        dispatchGesture(gesture, null, null)
+    }
+
+    private fun extractPriceIdr(texts: List<String>): Int? {
+        val regex = Regex("Rp\\\\s*([0-9.,]+)", RegexOption.IGNORE_CASE)
+        for (t in texts) {
+            val match = regex.find(t)
+            if (match != null) {
+                val cleanDigits = match.groupValues[1].replace(".", "").replace(",", "")
+                return cleanDigits.toIntOrNull()
+            }
+        }
+        return null
+    }
+
+    private fun extractDistanceKm(texts: List<String>): Double? {
+        val regex = Regex("([0-9]+(?:[.,][0-9]+)?)\\\\s*km", RegexOption.IGNORE_CASE)
+        for (t in texts) {
+            val match = regex.find(t)
+            if (match != null) {
+                return match.groupValues[1].replace(",", ".").toDoubleOrNull()
+            }
+        }
+        return null
+    }
+
+    private fun collectTexts(node: AccessibilityNodeInfo?, list: MutableList<String>) {
+        if (node == null) return
+        node.text?.toString()?.let { list.add(it) }
+        for (i in 0 until node.childCount) {
+            collectTexts(node.getChild(i), list)
+        }
+    }
+
+    override fun onInterrupt() {}
+
+    companion object {
+        fun launchTargetApp(context: android.content.Context) {
+            val launchIntent = context.packageManager.getLaunchIntentForPackage("${TARGET_PACKAGE_NAME}")
+            if (launchIntent != null) {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(launchIntent)
+            }
+        }
+    }
+}`;
+        }
+
+        function downloadKotlinApkSource() {
+            const code = generateKotlinAccessibilityServiceCode();
+            const blob = new Blob([code], { type: "text/plain;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "AutoBidAccessibilityService.kt";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("File AutoBidAccessibilityService.kt berhasil diunduh!", "success");
+        }
+
+        function loadConfigFromStorage() {
+            try {
+                const saved = localStorage.getItem('autobid_indrive_config_v2');
+                if (saved) {
+                    config = { ...DEFAULT_CONFIG, ...JSON.parse(saved), targetPackage: TARGET_PACKAGE_NAME };
+                    isPackageBound = true;
+                    updatePackageBindingBadge(true);
+                }
+            } catch (e) {
+                console.warn("Gagal memuat dari localStorage:", e);
+            }
+        }
+
+        function saveAndConnectPackage() {
+            readInputsToConfig();
+            if (config.minPrice > config.maxPrice) {
+                showToast("Harga minimal tidak boleh lebih besar dari harga maksimal!", "error");
+                return;
+            }
+
+            config.targetPackage = TARGET_PACKAGE_NAME;
+            config.lastBoundAt = new Date().toISOString();
+
+            try {
+                localStorage.setItem('autobid_indrive_config_v2', JSON.stringify(config));
+                isPackageBound = true;
+                updateUIValues();
+                updatePackageBindingBadge(true);
+
+                // Otomatis aktifkan status Auto Clicker saat disimpan & dialihkan
+                if (!isAutoClickerActive) {
+                    toggleAutoClicker();
+                }
+
+                // Catat aktivitas koneksi & pengalihan ke log
+                addLogEntry({
+                    status: 'ACCEPTED',
+                    title: `[MENGALIHKAN KE APP] ${TARGET_PACKAGE_NAME}`,
+                    detail: `Filter tersimpan: ${formatRupiah(config.minPrice)} - ${formatRupiah(config.maxPrice)} | Radius ≤ ${config.maxPickupRadius} km`,
+                    time: getCurrentTimeStr()
+                });
+
+                showToast(`Tersimpan! Mengalihkan langsung ke ${TARGET_PACKAGE_NAME}...`, "success");
+
+                // Langsung eksekusi pengalihan ke package name sinet.startup.inDriver di perangkat
+                setTimeout(() => {
+                    launchInDriveIntent(true);
+                }, 250);
+            } catch (e) {
+                showToast("Gagal menyimpan pengaturan ke memori lokal.", "error");
+            }
+        }
+
+        function updatePackageBindingBadge(bound) {
+            const badge = document.getElementById('pkg-bind-status');
+            if (!badge) return;
+            if (bound) {
+                badge.textContent = "Terhubung";
+                badge.className = "text-[10px] font-mono font-semibold px-2 py-1 rounded-lg bg-[#B2F705]/20 text-[#B2F705] border border-[#B2F705]/40 shrink-0";
+            } else {
+                badge.textContent = "Siap Tautkan";
+                badge.className = "text-[10px] font-mono font-semibold px-2 py-1 rounded-lg bg-slate-800 text-slate-400 border border-slate-700 shrink-0";
+            }
+        }
+
+        function launchInDriveIntent(autoRedirect = false) {
+            // 1. Android Intent URI khusus untuk langsung membuka package terpasang di device tanpa fallback paksa ke Play Store
+            const directIntentUrl = `intent://#Intent;package=${TARGET_PACKAGE_NAME};action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end`;
+            // 2. Android Market / Deep Link alternatif untuk memicu app chooser / peluncuran package lokal
+            const androidAppUrl = `android-app://${TARGET_PACKAGE_NAME}`;
+
+            if (!autoRedirect) {
+                showToast(`Membuka aplikasi ${TARGET_PACKAGE_NAME} di perangkat...`, "info");
+            }
+
+            // Eksekusi peluncuran langsung ke aplikasi di perangkat
+            window.location.href = directIntentUrl;
+
+            // Fallback cepat jika browser Android tertentu memblokir skema intent:// standar
+            setTimeout(() => {
+                if (!document.hidden) {
+                    try {
+                        window.location.href = androidAppUrl;
+                    } catch (err) {
+                        // Jika dijalankan di browser desktop/non-Android, tampilkan modal detail bridge
+                        openPackageModal();
+                    }
+                }
+            }, 600);
+
+            // Jika setelah 1.4 detik halaman masih terlihat (misal dibuka di PC/Laptop), tampilkan modal info package
+            setTimeout(() => {
+                if (!document.hidden) {
+                    openPackageModal();
+                }
+            }, 1400);
+        }
+
+        function resetConfig() {
+            config = { ...DEFAULT_CONFIG };
+            isPackageBound = false;
+            localStorage.removeItem('autobid_indrive_config_v2');
+            updateUIValues();
+            updatePackageBindingBadge(false);
+            restartSimulationLoop();
+            showToast("Pengaturan dikembalikan ke standar awal.", "info");
+        }
+
+        function readInputsToConfig() {
+            config.targetPackage = TARGET_PACKAGE_NAME;
+            config.minPrice = Math.max(0, parseInt(document.getElementById('min-price').value) || 0);
+            config.maxPrice = Math.max(0, parseInt(document.getElementById('max-price').value) || 0);
+            config.maxPickupRadius = Math.max(0.1, parseFloat(document.getElementById('pickup-radius').value) || 1.0);
+            config.clickDelay = Math.max(50, parseInt(document.getElementById('click-delay').value) || 300);
+            config.simSpeed = parseInt(document.getElementById('sim-speed').value) || 3500;
+            config.coordX = parseInt(document.getElementById('coord-x').value) || 540;
+            config.coordY = parseInt(document.getElementById('coord-y').value) || 1920;
+        }
+
+        function updateUIValues() {
+            document.getElementById('min-price').value = config.minPrice;
+            document.getElementById('max-price').value = config.maxPrice;
+            document.getElementById('pickup-radius').value = config.maxPickupRadius;
+            document.getElementById('pickup-radius-input').value = config.maxPickupRadius;
+            document.getElementById('click-delay').value = config.clickDelay;
+            document.getElementById('sim-speed').value = config.simSpeed;
+            document.getElementById('coord-x').value = config.coordX;
+            document.getElementById('coord-y').value = config.coordY;
+
+            document.getElementById('min-price-formatted').textContent = formatRupiah(config.minPrice);
+            document.getElementById('max-price-formatted').textContent = formatRupiah(config.maxPrice);
+
+            const shortMin = (config.minPrice / 1000).toFixed(0) + "k";
+            const shortMax = (config.maxPrice / 1000).toFixed(0) + "k";
+            document.getElementById('overlay-rule-badge').textContent = `Rp${shortMin}-${shortMax} | ≤${config.maxPickupRadius}km`;
+        }
+
+        function bindInputListeners() {
+            const minInput = document.getElementById('min-price');
+            const maxInput = document.getElementById('max-price');
+            const radiusSlider = document.getElementById('pickup-radius');
+            const radiusNumber = document.getElementById('pickup-radius-input');
+            const simSpeedSelect = document.getElementById('sim-speed');
+
+            minInput.addEventListener('input', () => {
+                readInputsToConfig();
+                document.getElementById('min-price-formatted').textContent = formatRupiah(config.minPrice);
+                updateOverlayBadge();
+            });
+
+            maxInput.addEventListener('input', () => {
+                readInputsToConfig();
+                document.getElementById('max-price-formatted').textContent = formatRupiah(config.maxPrice);
+                updateOverlayBadge();
+            });
+
+            radiusSlider.addEventListener('input', (e) => {
+                radiusNumber.value = e.target.value;
+                readInputsToConfig();
+                updateOverlayBadge();
+            });
+
+            radiusNumber.addEventListener('input', (e) => {
+                let val = parseFloat(e.target.value);
+                if (!isNaN(val)) {
+                    radiusSlider.value = Math.min(10, Math.max(0.2, val));
+                    readInputsToConfig();
+                    updateOverlayBadge();
+                }
+            });
+
+            simSpeedSelect.addEventListener('change', () => {
+                readInputsToConfig();
+                restartSimulationLoop();
+            });
+
+            ['click-delay', 'coord-x', 'coord-y'].forEach(id => {
+                document.getElementById(id).addEventListener('input', readInputsToConfig);
+            });
+        }
+
+        function updateOverlayBadge() {
+            const shortMin = (config.minPrice / 1000).toFixed(0) + "k";
+            const shortMax = (config.maxPrice / 1000).toFixed(0) + "k";
+            document.getElementById('overlay-rule-badge').textContent = `Rp${shortMin}-${shortMax} | ≤${config.maxPickupRadius}km`;
+        }
+
+        // ==========================================
+        // 3. TOGGLE MASTER AUTO CLICKER (ON / OFF)
+        // ==========================================
+        function toggleAutoClicker() {
+            readInputsToConfig();
+            if (!isAutoClickerActive && config.minPrice > config.maxPrice) {
+                showToast("Perbaiki dulu: Harga Minimal melebihi Harga Maksimal!", "error");
+                return;
+            }
+
+            isAutoClickerActive = !isAutoClickerActive;
+
+            const btn = document.getElementById('master-toggle-btn');
+            const knob = document.getElementById('master-toggle-knob');
+            const icon = document.getElementById('master-toggle-icon');
+            const dot = document.getElementById('status-dot');
+            const text = document.getElementById('status-text');
+            const overlayPulse = document.getElementById('overlay-pulse');
+            const simHint = document.getElementById('sim-status-hint');
+
+            if (isAutoClickerActive) {
+                btn.classList.remove('bg-slate-700');
+                btn.classList.add('bg-[#B2F705]');
+                knob.classList.remove('translate-x-0');
+                knob.classList.add('translate-x-8');
+                icon.classList.remove('text-slate-700');
+                icon.classList.add('text-slate-950');
+
+                dot.classList.remove('bg-rose-500');
+                dot.classList.add('bg-[#B2F705]', 'animate-pulse');
+                text.textContent = "AKTIF (INDRIVE)";
+                text.classList.remove('text-rose-400');
+                text.classList.add('text-[#B2F705]');
+
+                overlayPulse.classList.remove('bg-slate-500');
+                overlayPulse.classList.add('bg-[#B2F705]', 'animate-ping');
+                simHint.textContent = `Auto Clicker AKTIF pada ${TARGET_PACKAGE_NAME}. Order sesuai kriteria akan otomatis diambil.`;
+
+                showToast(`Auto Clicker AKTIF untuk ${TARGET_PACKAGE_NAME}!`, "success");
+
+                // Jika sedang ada order tampil, langsung evaluasi
+                if (currentOrder) {
+                    evaluateCurrentOrder();
+                }
+            } else {
+                btn.classList.add('bg-slate-700');
+                btn.classList.remove('bg-[#B2F705]');
+                knob.classList.add('translate-x-0');
+                knob.classList.remove('translate-x-8');
+                icon.classList.add('text-slate-700');
+                icon.classList.remove('text-slate-950');
+
+                dot.classList.add('bg-rose-500');
+                dot.classList.remove('bg-[#B2F705]', 'animate-pulse');
+                text.textContent = "NONAKTIF";
+                text.classList.add('text-rose-400');
+                text.classList.remove('text-[#B2F705]');
+
+                overlayPulse.classList.add('bg-slate-500');
+                overlayPulse.classList.remove('bg-[#B2F705]', 'animate-ping');
+                simHint.textContent = "Auto Clicker NONAKTIF. Anda dapat menerima atau menolak order secara manual.";
+
+                if (actionTimeout) clearTimeout(actionTimeout);
+                showToast("Auto Clicker DINONAKTIFKAN.", "info");
+            }
+        }
+
+        // ==========================================
+        // 4. SIMULASI ORDER MASUK & EVALUASI FILTER
+        // ==========================================
+        function startOrderSimulationLoop() {
+            if (simInterval) clearInterval(simInterval);
+            simInterval = setInterval(() => {
+                if (!currentOrder) {
+                    spawnRandomOrder();
+                }
+            }, config.simSpeed);
+        }
+
+        function restartSimulationLoop() {
+            startOrderSimulationLoop();
+        }
+
+        function spawnManualOrder() {
+            if (actionTimeout) clearTimeout(actionTimeout);
+            spawnRandomOrder();
+        }
+
+        function spawnRandomOrder() {
+            const service = SERVICE_TYPES[Math.floor(Math.random() * SERVICE_TYPES.length)];
+            const payment = Math.random() > 0.35 ? "TUNAI" : "DOMPET DIGITAL";
+
+            // Acak harga (antara Rp 8.000 s/d Rp 135.000 kelipatan 1.000)
+            const priceSteps = Math.floor(Math.random() * 128) + 8;
+            const price = priceSteps * 1000;
+
+            // Acak jarak penjemputan (0.2 km s/d 7.5 km)
+            const pickupDist = parseFloat((Math.random() * 7.3 + 0.2).toFixed(1));
+            const tripDist = parseFloat((Math.random() * 14.0 + 1.2).toFixed(1));
+
+            // Pilih lokasi jemput & tujuan berbeda
+            const pickupIdx = Math.floor(Math.random() * SAMPLE_LOCATIONS.length);
+            let dropoffIdx = Math.floor(Math.random() * SAMPLE_LOCATIONS.length);
+            if (dropoffIdx === pickupIdx) {
+                dropoffIdx = (pickupIdx + 1) % SAMPLE_LOCATIONS.length;
+            }
+
+            currentOrder = {
+                id: "ORD-" + Math.floor(100000 + Math.random() * 900000),
+                service: service.name,
+                payment,
+                price,
+                pickupDist,
+                tripDist,
+                pickupLoc: SAMPLE_LOCATIONS[pickupIdx],
+                dropoffLoc: SAMPLE_LOCATIONS[dropoffIdx],
+                timestamp: getCurrentTimeStr()
+            };
+
+            stats.total++;
+            updateStatsUI();
+            renderIncomingOrder(currentOrder);
+
+            if (isAutoClickerActive) {
+                evaluateCurrentOrder();
+            } else {
+                const banner = document.getElementById('order-eval-banner');
+                banner.className = "mb-3 px-2.5 py-1.5 rounded-lg text-[11px] font-mono flex items-center gap-2 bg-slate-800 text-slate-300";
+                banner.innerHTML = `<i class="fa-solid fa-hand-pointer text-amber-400"></i><span>Mode Manual: Klik Terima atau Tolak</span>`;
+
+                // Otomatis hilangkan order manual jika tidak direspon dalam 4.5 detik
+                actionTimeout = setTimeout(() => {
+                    if (currentOrder) {
+                        dismissOrderCard();
+                    }
+                }, 4500);
+            }
+        }
+
+        function renderIncomingOrder(order) {
+            document.getElementById('radar-idle-state').classList.add('hidden');
+            const container = document.getElementById('incoming-order-container');
+            container.classList.remove('hidden');
+
+            // Reset animasi kartu
+            const card = document.getElementById('order-card');
+            card.classList.remove('order-card-enter');
+            void card.offsetWidth;
+            card.classList.add('order-card-enter');
+            card.className = "order-card-enter bg-slate-900/95 backdrop-blur-md border-2 border-slate-700 rounded-2xl p-4 shadow-2xl";
+
+            document.getElementById('order-service-badge').textContent = order.service;
+            document.getElementById('order-payment-badge').textContent = order.payment;
+            document.getElementById('order-price').textContent = formatRupiah(order.price);
+            document.getElementById('order-pickup-dist').textContent = `${order.pickupDist} km`;
+            document.getElementById('order-pickup-loc').textContent = order.pickupLoc;
+            document.getElementById('order-dropoff-loc').textContent = order.dropoffLoc;
+            document.getElementById('order-trip-dist').textContent = `${order.tripDist} km`;
+
+            // Highlight warna jika sesuai/tidak sesuai filter saat ini
+            const priceEl = document.getElementById('order-price');
+            const distEl = document.getElementById('order-pickup-dist');
+
+            const isPriceValid = order.price >= config.minPrice && order.price <= config.maxPrice;
+            const isRadiusValid = order.pickupDist <= config.maxPickupRadius;
+
+            priceEl.className = `text-xl font-extrabold font-mono ${isPriceValid ? 'text-[#B2F705]' : 'text-rose-400'}`;
+            distEl.className = `text-base font-bold font-mono ${isRadiusValid ? 'text-sky-400' : 'text-rose-400'}`;
+        }
+
+        function evaluateCurrentOrder() {
+            if (!currentOrder) return;
+            readInputsToConfig();
+
+            const order = currentOrder;
+            const banner = document.getElementById('order-eval-banner');
+            const card = document.getElementById('order-card');
+
+            const isMinOk = order.price >= config.minPrice;
+            const isMaxOk = order.price <= config.maxPrice;
+            const isRadiusOk = order.pickupDist <= config.maxPickupRadius;
+
+            if (isMinOk && isMaxOk && isRadiusOk) {
+                // LOLOS FILTER -> EKSEKUSI AUTO CLICK SETELAH DELAY
+                card.classList.remove('border-slate-700');
+                card.classList.add('border-[#B2F705]');
+                banner.className = "mb-3 px-2.5 py-1.5 rounded-lg text-[11px] font-mono flex items-center gap-2 bg-[#B2F705]/15 text-[#B2F705] border border-[#B2F705]/30";
+                banner.innerHTML = `<i class="fa-solid fa-bolt fa-beat"></i><span>LOLOS FILTER! Auto-klik dalam ${config.clickDelay}ms...</span>`;
+
+                actionTimeout = setTimeout(() => {
+                    triggerVisualClickOnAccept();
+                    completeOrderAction(order, 'ACCEPTED', `Auto-Klik (${config.clickDelay}ms) • ${order.pickupDist} km`);
+                }, config.clickDelay);
+
+            } else {
+                // TIDAK LOLOS FILTER -> LEWATI OTOMATIS
+                let reasons = [];
+                if (!isMinOk) reasons.push(`Tarif < Min (${formatRupiah(config.minPrice)})`);
+                if (!isMaxOk) reasons.push(`Tarif > Max (${formatRupiah(config.maxPrice)})`);
+                if (!isRadiusOk) reasons.push(`Jemput ${order.pickupDist}km > ${config.maxPickupRadius}km`);
+
+                const reasonText = reasons.join(" & ");
+                card.classList.remove('border-slate-700');
+                card.classList.add('border-rose-500/70');
+                banner.className = "mb-3 px-2.5 py-1.5 rounded-lg text-[11px] font-mono flex items-center gap-2 bg-rose-500/15 text-rose-300 border border-rose-500/30";
+                banner.innerHTML = `<i class="fa-solid fa-ban"></i><span class="truncate">DILEWATI: ${reasonText}</span>`;
+
+                actionTimeout = setTimeout(() => {
+                    completeOrderAction(order, 'SKIPPED', reasonText);
+                }, 900);
+            }
+        }
+
+        function manualAcceptOrder() {
+            if (!currentOrder) return;
+            if (actionTimeout) clearTimeout(actionTimeout);
+            triggerVisualClickOnAccept();
+            completeOrderAction(currentOrder, 'ACCEPTED', `Klik Manual • ${currentOrder.pickupDist} km`);
+        }
+
+        function manualSkipOrder() {
+            if (!currentOrder) return;
+            if (actionTimeout) clearTimeout(actionTimeout);
+            completeOrderAction(currentOrder, 'SKIPPED', 'Ditolak Manual oleh Driver');
+        }
+
+        function completeOrderAction(order, status, detail) {
+            if (status === 'ACCEPTED') {
+                stats.accepted++;
+                stats.earnings += order.price;
+                addLogEntry({
+                    status: 'ACCEPTED',
+                    title: `[DIAMBIL] ${formatRupiah(order.price)} (${order.service})`,
+                    detail: `${detail} | ${order.pickupLoc} → ${order.dropoffLoc}`,
+                    time: getCurrentTimeStr()
+                });
+            } else {
+                stats.skipped++;
+                addLogEntry({
+                    status: 'SKIPPED',
+                    title: `[DILEWATI] ${formatRupiah(order.price)} (${order.pickupDist} km)`,
+                    detail: detail,
+                    time: getCurrentTimeStr()
+                });
+            }
+
+            updateStatsUI();
+            setTimeout(() => {
+                dismissOrderCard();
+            }, 350);
+        }
+
+        function dismissOrderCard() {
+            currentOrder = null;
+            document.getElementById('incoming-order-container').classList.add('hidden');
+            document.getElementById('radar-idle-state').classList.remove('hidden');
+        }
+
+        function triggerVisualClickOnAccept() {
+            const btn = document.getElementById('btn-accept-order');
+            if (!btn) return;
+
+            const ripple = document.createElement('span');
+            ripple.className = 'click-ripple';
+            ripple.style.left = '50%';
+            ripple.style.top = '50%';
+            btn.appendChild(ripple);
+
+            btn.classList.add('scale-95');
+            setTimeout(() => {
+                btn.classList.remove('scale-95');
+                ripple.remove();
+            }, 650);
+        }
+
+        function calibratePointer() {
+            const crosshair = document.getElementById('virtual-crosshair');
+            crosshair.classList.remove('hidden');
+            crosshair.classList.add('animate-bounce');
+
+            const phoneScreen = document.getElementById('phone-screen');
+            const ripple = document.createElement('span');
+            ripple.className = 'click-ripple';
+            ripple.style.left = '65%';
+            ripple.style.top = '87%';
+            phoneScreen.appendChild(ripple);
+
+            showToast(`Simulasi tap pada koordinat X:${config.coordX}, Y:${config.coordY}`, "info");
+
+            setTimeout(() => {
+                ripple.remove();
+                crosshair.classList.remove('animate-bounce');
+                crosshair.classList.add('hidden');
+            }, 1800);
+        }
+
+        // ==========================================
+        // 5. STATISTIK & LOG AKTIVITAS
+        // ==========================================
+        function updateStatsUI() {
+            document.getElementById('stat-earnings').textContent = formatRupiah(stats.earnings);
+            document.getElementById('stat-total').textContent = stats.total;
+            document.getElementById('stat-accepted').textContent = stats.accepted;
+            document.getElementById('stat-skipped').textContent = stats.skipped;
+        }
+
+        function resetStats() {
+            stats = { total: 0, accepted: 0, skipped: 0, earnings: 0 };
+            updateStatsUI();
+            const list = document.getElementById('activity-log-list');
+            list.innerHTML = `
+                <div class="text-center text-slate-500 py-10 text-xs">
+                    <i class="fa-regular fa-clock text-lg mb-2 block opacity-50"></i>
+                    Belum ada aktivitas orderan.
+                </div>
+            `;
+            document.getElementById('log-count-badge').textContent = "0 entri";
+            showToast("Statistik dan log aktivitas telah direset.", "info");
+        }
+
+        function addLogEntry({ status, title, detail, time }) {
+            const list = document.getElementById('activity-log-list');
+            if (list.children.length === 1 && list.children[0].classList.contains('text-center')) {
+                list.innerHTML = '';
+            }
+
+            const isAccepted = status === 'ACCEPTED';
+            const item = document.createElement('div');
+            item.className = `p-2.5 rounded-xl border ${
+                isAccepted
+                    ? 'bg-emerald-950/40 border-emerald-500/30 text-emerald-200'
+                    : 'bg-slate-950/80 border-slate-800 text-slate-300'
+            }`;
+
+            item.innerHTML = `
+                <div class="flex items-center justify-between gap-2 mb-1">
+                    <span class="font-mono font-bold text-[11px] ${isAccepted ? 'text-[#B2F705]' : 'text-rose-400'} truncate">
+                        ${title}
+                    </span>
+                    <span class="font-mono text-[10px] text-slate-500 shrink-0">${time}</span>
+                </div>
+                <p class="text-[11px] text-slate-400 leading-snug break-words">${detail}</p>
+            `;
+
+            list.prepend(item);
+
+            // Batasi maksimal 50 log terakhir agar tetap ringan
+            while (list.children.length > 50) {
+                list.removeChild(list.lastChild);
+            }
+
+            document.getElementById('log-count-badge').textContent = `${list.children.length} entri`;
+        }
+
+        // ==========================================
+        // 6. PACKAGE BRIDGE, INTENT LAUNCHER & EKSPOR
+        // ==========================================
+        function buildBridgePayload() {
+            readInputsToConfig();
+            return {
+                app_target: "inDrive",
+                package_name: TARGET_PACKAGE_NAME,
+                android_intent_uri: `intent://#Intent;package=${TARGET_PACKAGE_NAME};action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end`,
+                connected_at: new Date().toISOString(),
+                filter_rules: {
+                    harga_minimal_idr: config.minPrice,
+                    harga_maksimal_idr: config.maxPrice,
+                    radius_jemput_maksimal_km: config.maxPickupRadius
+                },
+                click_automation: {
+                    delay_respon_ms: config.clickDelay,
+                    target_koordinat_x: config.coordX,
+                    target_koordinat_y: config.coordY,
+                    metode_android: "AccessibilityService.dispatchGesture(click)"
+                },
+                macro_rule: `WHEN foreground_package == "${TARGET_PACKAGE_NAME}" AND order.harga >= ${config.minPrice} AND order.harga <= ${config.maxPrice} AND order.jarak_jemput <= ${config.maxPickupRadius} THEN TAP(${config.coordX}, ${config.coordY}) AFTER ${config.clickDelay}ms`
+            };
+        }
+
+        function openPackageModal() {
+            const payload = buildBridgePayload();
+            document.getElementById('modal-price-range').textContent = `${formatRupiah(config.minPrice)} - ${formatRupiah(config.maxPrice)}`;
+            document.getElementById('modal-radius-val').textContent = `≤ ${config.maxPickupRadius} km`;
+            document.getElementById('modal-tap-val').textContent = `X:${config.coordX}, Y:${config.coordY} (${config.clickDelay}ms)`;
+            document.getElementById('package-bridge-code').value = JSON.stringify(payload, null, 2);
+            document.getElementById('package-connect-modal').classList.remove('hidden');
+        }
+
+        function closePackageModal() {
+            document.getElementById('package-connect-modal').classList.add('hidden');
+        }
+
+        function copyPackageBridgeCode() {
+            const textarea = document.getElementById('package-bridge-code');
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast(`Payload ${TARGET_PACKAGE_NAME} berhasil disalin!`, "success");
+            } catch (err) {
+                showToast("Gagal menyalin teks.", "error");
+            }
+        }
+
+        function downloadConfigFile() {
+            const payload = buildBridgePayload();
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `autobid_${TARGET_PACKAGE_NAME}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`File autobid_${TARGET_PACKAGE_NAME}.json berhasil diunduh!`, "success");
+        }
+
+        function openExportModal() {
+            const exportPayload = buildBridgePayload();
+            document.getElementById('export-code-area').value = JSON.stringify(exportPayload, null, 2);
+            document.getElementById('export-modal').classList.remove('hidden');
+        }
+
+        function closeExportModal() {
+            document.getElementById('export-modal').classList.add('hidden');
+        }
+
+        function copyExportCode() {
+            const textarea = document.getElementById('export-code-area');
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast("Konfigurasi JSON berhasil disalin ke clipboard!", "success");
+            } catch (err) {
+                showToast("Gagal menyalin teks.", "error");
+            }
+        }
+
+        function formatRupiah(angka) {
+            return "Rp " + Number(angka).toLocaleString('id-ID');
+        }
+
+        function getCurrentTimeStr() {
+            const now = new Date();
+            return now.toTimeString().slice(0, 8);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('phone-clock').textContent = `${hh}:${mm}`;
+        }
+
+        function showToast(message, type = "info") {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const colors = {
+                success: "bg-emerald-950/95 border-emerald-500/50 text-emerald-200",
+                error: "bg-rose-950/95 border-rose-500/50 text-rose-200",
+                info: "bg-slate-900/95 border-slate-700 text-slate-200"
+            };
+
+            const icons = {
+                success: "fa-circle-check text-emerald-400",
+                error: "fa-triangle-exclamation text-rose-400",
+                info: "fa-circle-info text-sky-400"
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-xl border shadow-xl text-xs font-medium backdrop-blur-md transition-all duration-300 ${colors[type]}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${message}</span>`;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
